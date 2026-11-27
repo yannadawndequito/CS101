@@ -1,0 +1,188 @@
+---
+title: "R Lab: The apply Family at a Glance"
+subtitle: "apply(), lapply(), sapply(), mapply(), and tapply()"
+author: "Yanna Dawn Dequito"
+date: "2026-11-27"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+# Part A — Predict the Output
+
+## Question #1
+
+```{r q1}
+m <- matrix(1:6, nrow = 2)
+m
+
+# a)
+apply(m, 1, sum)
+
+# b)
+apply(m, 2, sum)
+
+# c)
+class(lapply(1:3, function(i) i^2))
+
+# d)
+sapply(1:3, function(i) i^2)
+
+# e)
+sapply(c('a', 'bb', 'ccc'), nchar)
+
+# f)
+mapply(function(x, y) x * y, 1:3, 4:6)
+
+# g)
+tapply(c(10, 20, 30, 40), c('u', 'v', 'u', 'v'), sum)
+```
+
+**Answers:**
+
+a) `9 12`. The 1 means rows, so it adds each row: 1+3+5 = 9 and 2+4+6 = 12.
+
+b) `3 7 11`. The 2 means columns, so it adds each column: 1+2, 3+4, and 5+6.
+
+c) `"list"`. `lapply()` always returns a list, one element per input.
+
+d) `1 4 9`. `sapply()` squares each number and simplifies the list into a numeric vector.
+
+e) A named integer vector: `a = 1`, `bb = 2`, `ccc = 3`. `nchar` counts the characters in each string, and the strings become the names.
+
+f) `4 10 18`. `mapply()` goes through both vectors in parallel: 1×4, 2×5, 3×6.
+
+g) `u = 40` and `v = 60`. `tapply()` groups the values by label and sums each group: u is 10+30 and v is 20+40.
+
+## Question #2
+
+```{r q2-data}
+scores <- matrix(c(70, 85, 90,
+                   60, 75, 80,
+                   88, 92, 79),
+                 nrow = 3, byrow = TRUE,
+                 dimnames = list(c('Ana', 'Ben', 'Cara'), c('Math', 'Sci', 'Eng')))
+
+temps <- list(Mon = c(30, 32, 31), Tue = c(29, 33), Wed = c(31, 34, 35, 30))
+```
+
+### b.1
+
+```{r q2-b1}
+# (a) each student's average
+apply(scores, 1, mean)
+
+# (b) each subject's highest score
+apply(scores, 2, max)
+
+# (c) name of the best subject for each student
+apply(scores, 1, function(row) names(row)[which.max(row)])
+```
+
+**Answer:** The averages are Ana 81.67, Ben 71.67, and Cara 86.33. The highest scores are Math 88, Sci 92, and Eng 90. The best subject is Eng for Ana, Eng for Ben, and Sci for Cara. Rows are students, so MARGIN = 1 works per student. Columns are subjects, so MARGIN = 2 works per subject.
+
+### b.2
+
+```{r q2-b2}
+# lapply() for the mean
+lapply(temps, mean)
+
+# sapply() for the number of readings
+sapply(temps, length)
+
+# vapply() for the range
+vapply(temps, range, numeric(2))
+```
+
+**Answer:** The means are Mon 31, Tue 31, and Wed 32.5. The numbers of readings are 3, 2, and 4. The ranges are Mon 30–32, Tue 29–33, and Wed 30–35. The range result is a matrix because `range()` returns two values (minimum and maximum) for each day. When every result has the same length greater than 1, `sapply()` and `vapply()` stack the results as columns, giving a 2 × 3 matrix with one column per day.
+
+## Question #3
+
+```{r q3}
+p <- c(1000, 2000)
+r <- c(0.05, 0.04)
+n <- c(2, 3)
+
+# Rates vary
+mapply(function(p, r, n) p * (1 + r)^n, p, r, n)
+
+# Fixed rate of 4.5% using MoreArgs
+mapply(function(p, n, r) p * (1 + r)^n, p, n, MoreArgs = list(r = 0.045))
+```
+
+**Answer:** With the original rates, the final amounts are 1102.50 and 2249.73. With a fixed 4.5% rate they are 1092.03 and 2282.33. `MoreArgs` passes the same value of `r` to every call, while `p` and `n` still change element by element.
+
+## Question #4
+
+```{r q4}
+# (a) Mean Sepal.Length per species
+tapply(iris$Sepal.Length, iris$Species, mean)
+
+# (b) Number of cars for every combination of cyl and am
+tapply(mtcars$mpg, list(cyl = mtcars$cyl, am = mtcars$am), length)
+
+# (c) Mean mpg per cyl, ignoring missing values
+tapply(mtcars$mpg, mtcars$cyl, mean, na.rm = TRUE)
+```
+
+**Answer:** (a) The mean Sepal.Length is setosa 5.006, versicolor 5.936, and virginica 6.588. (b) The counts (am 0 = automatic, 1 = manual) are 4 cyl: 3 and 8, 6 cyl: 4 and 3, and 8 cyl: 12 and 2. (c) The mean mpg is 26.66 for 4 cylinders, 19.74 for 6, and 15.10 for 8. Extra arguments like `na.rm = TRUE` are passed through `tapply()` to the function.
+
+# Part A — Debugging
+
+## Question #5
+
+### 1.
+
+```{r q5-1, error=TRUE}
+# Wrong
+sapply(list(a = 1:3, b = 4:6), mean())
+
+# Fixed
+sapply(list(a = 1:3, b = 4:6), mean)
+```
+
+**Explanation:** `mean()` with parentheses calls the function right away with no data, which causes an error. The function should be passed by name as `mean`.
+
+### 2.
+
+```{r q5-2}
+# Wrong: MARGIN = 1 works on rows, giving 3 numbers
+apply(matrix(1:6, nrow = 3), 1, mean)
+
+# Fixed: MARGIN = 2 works on columns, giving 2 numbers
+apply(matrix(1:6, nrow = 3), 2, mean)
+```
+
+**Explanation:** MARGIN = 1 works on rows (giving three numbers). One mean per column needs MARGIN = 2, which gives 2 and 5.
+
+### 3.
+
+```{r q5-3}
+df <- data.frame(n = c(1, 2), s = c('a', 'b'))
+
+# Wrong
+apply(df, 2, class)
+
+# Fixed
+sapply(df, class)
+```
+
+**Explanation:** `apply()` first turns the data frame into a matrix, which makes everything character, so both columns show `"character"`. `sapply()` works column by column and gives the real classes (`numeric` and `character`).
+
+## Question #6
+
+### 1.
+
+**Answer:** `lapply()` always returns a list with one element per input. `sapply()` does the same work but tries to simplify the result into a vector or matrix when possible. I would use `vapply()` when I want safety and predictable output. It makes me state the type and length of each result with `FUN.VALUE`, and it gives an error if something doesn't match instead of quietly returning a different shape.
+
+### 2.
+
+```{r q6-2}
+x <- c(10, 20, 30, 40)
+g <- c('u', 'v', 'u', 'v')
+
+lapply(split(x, g), mean)
+tapply(x, g, mean)
+```
+
+**Answer:** `tapply(x, g, mean)` gives the same result in one call. It returns a named vector of the group means, instead of a list.
